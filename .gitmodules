@@ -28,4 +28,4 @@
 	url = https://github.com/xiaoyeli/superlu.git
 [submodule "thirdparty/amgcl"]
 	path = thirdparty/amgcl
-	url = https://github.com/ddemidov/amgcl.git
+	url = https://github.com/konkolchin/amgcl.git
