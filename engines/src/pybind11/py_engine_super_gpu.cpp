@@ -77,6 +77,8 @@ void pybind_engine_super_gpu(py::module &m)
   engine_super_gpu_exposer<2, 2, false>::expose(m);
   // Isothermal compositional: 4 components, 3 phases. This is the engine models/3ph_comp_w runs.
   engine_super_gpu_exposer<4, 3, false>::expose(m);
+  // Isothermal compositional: 8 components, 3 phases. This is the engine models/3ph_comp8 runs.
+  engine_super_gpu_exposer<8, 3, false>::expose(m);
 #else
   recursive_exposer_nc_np_t<engine_super_gpu_exposer, py::module, 2, MAX_NC, 1, false> re;
   re.expose(m);

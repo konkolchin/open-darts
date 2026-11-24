@@ -15,6 +15,8 @@
 
 #ifdef WITH_GPU
 
+#include <cuda_runtime.h>
+
 #include "gpu_tools.hpp"
 
 namespace opendarts

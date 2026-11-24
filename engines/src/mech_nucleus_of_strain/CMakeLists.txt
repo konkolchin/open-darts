@@ -37,6 +37,14 @@ if(CUDA)
   target_compile_definitions(_proxygeomech PRIVATE USE_CUDA)
   target_link_libraries(_proxygeomech PRIVATE CUDA::cudart)
 endif()
+if(OD_HIP_GPU)
+  set_source_files_properties(
+    ${CMAKE_CURRENT_SOURCE_DIR}/nucleus_of_strain_cuda.cu
+    PROPERTIES LANGUAGE HIP)
+  target_sources(_proxygeomech PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/nucleus_of_strain_cuda.cu)
+  target_compile_definitions(_proxygeomech PRIVATE USE_CUDA)
+  target_link_libraries(_proxygeomech PRIVATE ${OD_AMDHIP_LIBRARY})
+endif()
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${NUCLEUS_OF_STRAIN_SRC_FILES} ${NUCLEUS_OF_STRAIN_HEADER_FILES})
 

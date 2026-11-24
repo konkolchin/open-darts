@@ -38,6 +38,9 @@
 #include "linsolv_cpr_gpu.hpp"
 #endif
 #endif // OD_HIP_GPU
+#ifdef OD_HIP_GPU
+#include "linsolv_rocdss.hpp"
+#endif
 #else
 #include "linsolv_bicgstab.h"
 #endif
@@ -442,8 +445,17 @@ int engine_base_gpu::init_base(conn_mesh *mesh_, std::vector<ms_well *> &well_li
   if (!linear_solver && !linear_solver_external)
   {
 #ifdef OD_HIP_GPU
-    throw std::runtime_error(
-        "AMD GPU engine: set the rocALUTION CPR solver before init");
+    if (params->linear_type == sim_params::GPU_CUDSS)
+    {
+      linear_solver_owned = true;
+      linear_solver = new opendarts::linear_solvers::linsolv_rocdss<N_VARS>();
+      linear_solver_type_str = "GPU_CUDSS";
+    }
+    else
+    {
+      throw std::runtime_error(
+          "AMD GPU engine: set the rocALUTION CPR solver before init");
+    }
 #else
     // Factory-allocated solvers are engine-owned and deleted in ~engine_base.
     linear_solver_owned = true;

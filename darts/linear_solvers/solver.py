@@ -317,6 +317,15 @@ class LinearSolver:
         if platform == "gpu":
             # AMD port: rocalution_cpr is FGMRES plus AMGCL on the HIP backend.
             # It is injected here so the engine factory does not build AMGX.
+            # CuDSSSolverSpec is the exception: the AMD factory builds the
+            # rocSOLVER direct solver for that enum and must not receive rocALUTION.
+            spec = self._resolve_solver_spec()
+            if (
+                getattr(spec, "linear_type_name", None) == "gpu_cudss"
+                and _hip_amgcl_registered()
+            ):
+                self._apply_gpu_solver()
+                return
             if self._apply_hip_amgcl():
                 return
             # NVIDIA GPU build: a GPUSolverSpec on self names a params.linear_type enum;

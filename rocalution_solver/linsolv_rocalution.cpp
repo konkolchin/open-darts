@@ -2,6 +2,7 @@
 
 #include "amgcl_prec.hpp"
 
+#include <algorithm>
 #include <iostream>
 #include <vector>
 
@@ -64,6 +65,12 @@ public:
       Clear();
   }
 
+  // Keep the hierarchy and the device buffers. The sparsity pattern is unchanged.
+  bool refresh(const int *row, const int *col, const double *val)
+  {
+    return prec_ != nullptr && amgcl_prec_rebuild(prec_, row, col, val);
+  }
+
 protected:
   void MoveToHostLocalData_(void) override {}
   void MoveToAcceleratorLocalData_(void) override {}
@@ -89,6 +96,7 @@ struct linsolv_rocalution::Impl
   int prec_kind = 0;
   int block_size = 1;
   bool built = false;
+  bool reuse = false;
 
   std::vector<int> row_ptr;
   std::vector<int> col_ind;
@@ -188,10 +196,23 @@ int linsolv_rocalution::init(int n_rows,
   if (nnz < n_rows)
     return -1;
 
-  impl->n_rows = n_rows;
-  impl->nnz = nnz;
   impl->max_iters = max_iters > 0 ? max_iters : 50;
   impl->tolerance = tolerance > 0.0 ? tolerance : 1e-10;
+  const bool same_pattern = impl->n_rows == n_rows && impl->nnz == nnz
+      && static_cast<int>(impl->row_ptr.size()) == n_rows + 1
+      && static_cast<int>(impl->col_ind.size()) == nnz
+      && std::equal(row_ptr, row_ptr + n_rows + 1, impl->row_ptr.begin())
+      && std::equal(col_ind, col_ind + nnz, impl->col_ind.begin());
+  if (same_pattern)
+  {
+    std::copy(values, values + nnz, impl->values.begin());
+    impl->reuse = true;
+    return 0;
+  }
+
+  impl->reuse = false;
+  impl->n_rows = n_rows;
+  impl->nnz = nnz;
   impl->row_ptr.assign(row_ptr, row_ptr + n_rows + 1);
   impl->col_ind.assign(col_ind, col_ind + nnz);
   impl->values.assign(values, values + nnz);
@@ -204,6 +225,17 @@ int linsolv_rocalution::setup()
 {
   if (impl->n_rows < 1)
     return -1;
+
+  // The pattern is fixed. Refresh matrix values in the existing FGMRES operator
+  // and in the AMGCL hierarchy. A failed refresh falls through to a full build.
+  if (impl->built && impl->reuse && impl->prec_kind != 0)
+  {
+    if (impl->amgcl.refresh(impl->row_ptr.data(), impl->col_ind.data(), impl->values.data()))
+    {
+      impl->A.UpdateValuesCSR(impl->values.data());
+      return 0;
+    }
+  }
 
   if (impl->built)
   {

@@ -961,19 +961,22 @@ class GPUGMRESILU0SolverSpec(GPUSolverSpec):
 
 @dataclass
 class CuDSSSolverSpec(GPUSolverSpec):
-    """GPU sparse DIRECT solver via NVIDIA cuDSS (``linsolv_cudss``).
+    """GPU sparse direct solver, selected by ``linear_solver_t.gpu_cudss``.
 
-    cuDSS (https://docs.nvidia.com/cuda/cudss/) is NVIDIA's sparse
-    direct-solver library, the successor of the deprecated cusolverSp QR
-    wrapped by ``GPUCuSolverSpec``. Exact solve -- one "linear iteration" per
-    Newton step; intended as the GPU counterpart of ``SuperLUSolverSpec`` /
-    ``PardisoSolverSpec`` and as a robustness fallback when iterative GPU
-    solvers struggle. Memory-bound: feasible for small/medium systems, not
-    for million-cell models.
+    On an NVIDIA build this is cuDSS (https://docs.nvidia.com/cuda/cudss/,
+    ``linsolv_cudss``), the successor of the deprecated cusolverSp QR wrapped
+    by ``GPUCuSolverSpec``. On an AMD GPU build the same enum selects a
+    rocSOLVER CSRRF direct solver (``linsolv_rocdss``): SuperLU seeds the
+    first factorization, analysis runs once, and each later Newton step only
+    refactorizes and solves. Exact solve -- one "linear iteration" per Newton
+    step; the GPU counterpart of ``SuperLUSolverSpec`` / ``PardisoSolverSpec``.
+    Memory-bound: feasible for small/medium systems, not for million-cell
+    models.
 
-    Requires a GPU build configured with ``-D WITH_CUDSS=ON`` (a build
-    without it falls back to the BiCGStab + cuSPARSE-ILU(0) GPU solver with
-    a console notice). Maps to ``linear_solver_t.gpu_cudss``.
+    An NVIDIA build without ``-D WITH_CUDSS=ON`` falls back to the BiCGStab +
+    cuSPARSE-ILU(0) GPU solver with a console notice. The AMD default for
+    ``models/2ph_do`` and ``models/3ph_comp_w`` stays rocALUTION CPR; this
+    spec is opt-in on both builds.
     """
 
     linear_type_name: ClassVar[str] = "gpu_cudss"

@@ -202,11 +202,37 @@ if(CUDA)
   endif()
 endif()
 if(OD_HIP_GPU)
+  # Device code that the CUDA configuration compiles with nvcc. On the AMD GPU
+  # configuration the same sources are HIP. NVIDIA cuDSS, cuSOLVER sparse QR,
+  # and AMGX stay on the NVIDIA path. linsolv_rocdss is the AMD sparse direct
+  # solver selected by the same gpu_cudss enum.
+  list(APPEND OD_GPU_SOLVERS_SRC_FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/gpu_tools.cu
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_mcsgs.cu
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_cpr_gpu.cu
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_bicgstab.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_gmres_gpu.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_cusparse_ilu.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_rocdss.cpp)
+  list(APPEND OD_GPU_SOLVERS_HEADER_FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include/gpu_tools.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include/linsolv_mcsgs.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include/linsolv_cpr_gpu.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include/linsolv_bicgstab.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include/linsolv_gmres_gpu.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include/linsolv_cusparse_ilu.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include/linsolv_rocdss.hpp)
   # These two are in the always-built list and contain device kernels behind
-  # WITH_GPU. On the AMD GPU configuration they are HIP, in the solver library.
+  # WITH_GPU. The .cu files and the ILU wrapper contain kernels as well.
+  # BiCGStab and GMRES only call hipBLAS, so they stay host C++.
   set_source_files_properties(
     ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_schur_elim.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_block_row_perm.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/gpu_tools.cu
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_mcsgs.cu
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_cpr_gpu.cu
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_cusparse_ilu.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/linsolv_rocdss.cpp
     PROPERTIES LANGUAGE HIP)
 endif()
 # ------------------------------------------------------------------------------
@@ -241,8 +267,8 @@ file(MAKE_DIRECTORY ${_od_linsolv_gen_dir})
 # the block-CSR matrix container, and the default block preconditioners/solvers.
 foreach(_od_solver linsolv_gmres linsolv_cpr linsolv_mgr linsolv_superlu
                    linsolv_bicgstab linsolv_gmres_gpu linsolv_cusolv
-                   linsolv_cusparse_ilu linsolv_cudss linsolv_amgx linsolv_mcsgs
-                   linsolv_block_row_perm csr_matrix)
+                   linsolv_cusparse_ilu linsolv_cudss linsolv_rocdss linsolv_amgx
+                   linsolv_mcsgs linsolv_block_row_perm csr_matrix)
   od_emit_template_instantiations(
     CLASS ${_od_solver}
     MAX_N ${_od_linsolv_max_n}
@@ -353,6 +379,22 @@ if(CUDA)
     target_link_libraries(linear_solvers PUBLIC cudss::cudss)
   endif()
 endif()
+if(OD_HIP_GPU)
+  find_library(OD_HIPBLAS_LIBRARY hipblas
+    HINTS ${ROCM_PATH}/lib ${ROCM_PATH}/lib64)
+  if(NOT OD_HIPBLAS_LIBRARY)
+    message(FATAL_ERROR "hipblas not found under ${ROCM_PATH}")
+  endif()
+  target_link_libraries(linear_solvers PUBLIC ${OD_HIPBLAS_LIBRARY})
+  find_library(OD_ROCSOLVER_LIBRARY rocsolver
+    HINTS ${ROCM_PATH}/lib ${ROCM_PATH}/lib64)
+  find_library(OD_ROCBLAS_LIBRARY rocblas
+    HINTS ${ROCM_PATH}/lib ${ROCM_PATH}/lib64)
+  if(NOT OD_ROCSOLVER_LIBRARY OR NOT OD_ROCBLAS_LIBRARY)
+    message(FATAL_ERROR "rocsolver/rocblas not found under ${ROCM_PATH}")
+  endif()
+  target_link_libraries(linear_solvers PUBLIC ${OD_ROCSOLVER_LIBRARY} ${OD_ROCBLAS_LIBRARY})
+endif()
 
 # Define the include directories required internally (BUILD_INTERFACE)
 # and the ones to propagate when linking to this library (INSTALL_INTERFACE)
@@ -422,35 +464,11 @@ if(WITH_ROCALUTION)
   unset(_od_rocalution_hip)
   unset(_od_rocalution_cxx)
   unset(_od_amgcl_cxx)
+endif()
 
-  # Device kernels that are still CUDA on an NVIDIA build, compiled as HIP
-  # here. gfx1100 is the first target (the compiler's CMAKE_HIP_ARCHITECTURES).
-  # These objects are not linked into the CPU solver. The host assembly path
-  # used by the Newton loop stays the one above.
-  if(NOT CUDA AND NOT OD_HIP_GPU)
-    set(_od_hip_device_src
-      ${CMAKE_SOURCE_DIR}/rocalution_solver/hip_device/compile_schur.cpp
-      ${CMAKE_SOURCE_DIR}/rocalution_solver/hip_device/compile_block_row_perm.cpp
-      ${CMAKE_SOURCE_DIR}/rocalution_solver/hip_device/compile_cpr_gpu.cpp
-      ${CMAKE_SOURCE_DIR}/rocalution_solver/hip_device/compile_engine_assembly.cpp)
-    add_library(opendarts_hip_device OBJECT ${_od_hip_device_src})
-    set_source_files_properties(${_od_hip_device_src} PROPERTIES LANGUAGE HIP)
-    target_compile_definitions(opendarts_hip_device PRIVATE WITH_GPU OPENDARTS_LINEAR_SOLVERS)
-    target_include_directories(opendarts_hip_device BEFORE PRIVATE
-      ${CMAKE_SOURCE_DIR}/rocalution_solver/hip_compat)
-    target_include_directories(opendarts_hip_device PRIVATE
-      ${CMAKE_SOURCE_DIR}/linear_solvers/include
-      ${CMAKE_SOURCE_DIR}/linear_solvers/src
-      ${CMAKE_BINARY_DIR}/linear_solvers/src/generated
-      ${CMAKE_SOURCE_DIR}/engines/src
-      ${CMAKE_SOURCE_DIR}/interpolation/include
-      ${ROCM_PATH}/include)
-    target_link_libraries(opendarts_hip_device PRIVATE
-      opendarts_compiler_flags
-      pybind11::pybind11
-      HYPRE::HYPRE)
-    unset(_od_hip_device_src)
-  endif()
+if(OD_HIP_GPU)
+  add_executable(od_hip_device_check ${CMAKE_CURRENT_SOURCE_DIR}/hip_device_check.cpp)
+  target_link_libraries(od_hip_device_check PRIVATE linear_solvers)
 endif()
 
 message(STATUS "Unified linear_solvers library configured (includes MGR)")

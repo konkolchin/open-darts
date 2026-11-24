@@ -15,9 +15,10 @@
 
 #ifdef WITH_GPU
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <cmath>
+#include <cstring>
 
 #include <cuda_runtime.h>
 

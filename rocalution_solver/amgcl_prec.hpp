@@ -17,6 +17,14 @@ amgcl_prec *amgcl_prec_create(int kind,
 
 void amgcl_prec_apply(amgcl_prec *prec, const double *rhs, double *x);
 
+// Same dimensions and sparsity as the matrix passed to amgcl_prec_create.
+// Refreshes values inside the existing hierarchy. Returns false when this
+// preconditioner has no value-only update.
+bool amgcl_prec_rebuild(amgcl_prec *prec,
+    const int *row_ptr,
+    const int *col_ind,
+    const double *values);
+
 void amgcl_prec_destroy(amgcl_prec *prec);
 
 #endif

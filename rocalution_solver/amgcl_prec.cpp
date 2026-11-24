@@ -38,6 +38,17 @@ struct apply_base
 {
   virtual ~apply_base() = default;
   virtual void apply(const device_vector &rhs, device_vector &x) const = 0;
+  // Value-only update. The default preconditioner has none.
+  virtual bool refresh(int n_rows, const int *row_ptr, const int *col_ind, const double *values,
+      const backend::params &bprm)
+  {
+    (void)n_rows;
+    (void)row_ptr;
+    (void)col_ind;
+    (void)values;
+    (void)bprm;
+    return false;
+  }
 };
 
 template <class Prec>
@@ -60,6 +71,25 @@ struct holder : apply_base
   void apply(const device_vector &rhs, device_vector &x) const override
   {
     prec.apply(rhs, x);
+  }
+};
+
+// CPR keeps the pressure-system transfers built on the first setup.
+struct cpr_holder : holder<cpr>
+{
+  using holder<cpr>::holder;
+
+  bool refresh(int n_rows, const int *row_ptr, const int *col_ind, const double *values,
+      const backend::params &bprm) override
+  {
+    const int nnz = row_ptr[n_rows];
+    std::vector<int> ptr(row_ptr, row_ptr + n_rows + 1);
+    std::vector<int> col(col_ind, col_ind + nnz);
+    std::vector<double> val(values, values + nnz);
+    const int n = n_rows;
+    const auto matrix = std::tie(n, ptr, col, val);
+    prec.reuse_values(matrix, bprm);
+    return true;
   }
 };
 } // namespace
@@ -117,7 +147,10 @@ amgcl_prec *amgcl_prec_create(int kind,
     {
       cpr::params prm;
       prm.block_size = block_size;
-      prec->op = std::make_unique<holder<cpr>>(matrix, prm, bprm);
+      // Later Newton steps call reuse_values. The pressure AMG then keeps its
+      // transfer operators and rebuilds the coarse matrices from new values.
+      prm.pprecond.allow_rebuild = true;
+      prec->op = std::make_unique<cpr_holder>(matrix, prm, bprm);
     }
     else if (kind == 2)
       prec->op = std::make_unique<holder<pressure_amg>>(matrix, bprm);
@@ -131,6 +164,22 @@ amgcl_prec *amgcl_prec_create(int kind,
     return nullptr;
   }
   return prec;
+}
+
+bool amgcl_prec_rebuild(amgcl_prec *prec, const int *row_ptr, const int *col_ind, const double *values)
+{
+  if (prec == nullptr || prec->op == nullptr || row_ptr == nullptr || col_ind == nullptr || values == nullptr
+      || prec->n < 1)
+    return false;
+  try
+  {
+    return prec->op->refresh(prec->n, row_ptr, col_ind, values, backend::params(prec->handle));
+  }
+  catch (const std::exception &ex)
+  {
+    std::cerr << "AMGCL HIP preconditioner refresh: " << ex.what() << std::endl;
+    return false;
+  }
 }
 
 void amgcl_prec_apply(amgcl_prec *prec, const double *rhs, double *x)

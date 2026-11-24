@@ -1,3 +1,5 @@
+#include <cuda_runtime.h>
+
 #include "nucleus_of_strain_cuda.hpp"
 
 #include <cmath>

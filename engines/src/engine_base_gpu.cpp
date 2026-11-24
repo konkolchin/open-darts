@@ -386,8 +386,9 @@ int engine_base_gpu::solve_linear_equation()
 
 	timer->node["linear solver setup"].start_gpu();
 #ifdef OD_HIP_GPU
-	// rocALUTION CPR reads the host matrix and the host residual, then moves
-	// that data onto the device for AMGCL. Assembly left the values on the device.
+	// Assembly leaves the Jacobian and the residual on the device. The reused
+	// CPR hierarchy reads the new values on the host and writes them into the
+	// operators that already live on the device.
 #ifdef OPENDARTS_LINEAR_SOLVERS
 	copy_data_to_host(Jacobian->get_values(), Jacobian->get_values_d(),
 		Jacobian->n_row_size * Jacobian->n_row_size * Jacobian->get_rows_ptr()[mesh->n_blocks]);
