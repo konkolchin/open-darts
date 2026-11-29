@@ -23,6 +23,8 @@ The AMD build uses these ROCm libraries:
 
 rocALUTION is the iterative CPR solver. rocSOLVER is the sparse direct solver selected by `CuDSSSolverSpec`. hipBLAS and hipSPARSE are the HIP counterparts of cuBLAS and cuSPARSE. The AMGCL preconditioner uses the HIP backend, with hipSPARSE for sparse matrix-vector products and rocThrust for the device vectors.
 
+For questions, write to konkolchin@luxoft.com.
+
 ## Models added for testing
 
 Two compositional models were added for testing:
