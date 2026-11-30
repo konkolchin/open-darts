@@ -1,3 +1,19 @@
+## This fork
+
+The CUDA device code also builds as HIP for AMD GPUs on ROCm. The NVIDIA CUDA GPU build is the same script without `WITH_ROCALUTION`.
+
+```bash
+export ROCM_PATH=/opt/rocm
+export OD_CMAKE_ARGS="-D WITH_ROCALUTION=ON"
+./helper_scripts/build_install_darts_gpu.sh
+```
+
+`models/2ph_do/compare_rocalution_rates.py` runs the dead-oil model for 300 days on the CPU engine and on the AMD GPU. It passes when every well rate stays within 1% of the CPU series.
+
+Upstream is [open-darts/open-darts](https://gitlab.com/open-darts/open-darts), Apache-2.0.
+
+For questions, write to konkolchin@luxoft.com.
+
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.8046982.svg)](https://doi.org/10.5281/zenodo.8046982) [![Latest Release](https://gitlab.com/open-darts/open-darts/-/badges/release.svg)](https://gitlab.com/open-darts/open-darts/-/releases) [![pipeline status](https://gitlab.com/open-darts/open-darts/badges/development/pipeline.svg)](https://gitlab.com/open-darts/open-darts/-/commits/development) [![pypi](https://img.shields.io/pypi/v/open-darts.svg?colorB=blue)](https://pypi.python.org/project/open-darts/)
 [![RSD](https://img.shields.io/badge/rsd-openDARTS-00a3e3.svg)](https://research-software-directory.org/software/opendarts)
 
@@ -22,8 +38,6 @@ The AMD build uses these ROCm libraries:
 - [rocThrust](https://rocm.docs.amd.com/projects/rocThrust/en/latest/)
 
 rocALUTION is the iterative CPR solver. rocSOLVER is the sparse direct solver selected by `CuDSSSolverSpec`. hipBLAS and hipSPARSE are the HIP counterparts of cuBLAS and cuSPARSE. The AMGCL preconditioner uses the HIP backend, with hipSPARSE for sparse matrix-vector products and rocThrust for the device vectors.
-
-For questions, write to konkolchin@luxoft.com.
 
 ## Models added for testing
 
