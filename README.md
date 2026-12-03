@@ -10,11 +10,6 @@ export OD_CMAKE_ARGS="-D WITH_ROCALUTION=ON"
 
 `models/2ph_do/compare_rocalution_rates.py` runs the dead-oil model for 300 days on the CPU engine and on the AMD GPU. It passes when every well rate stays within 1% of the CPU series.
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.8046982.svg)](https://doi.org/10.5281/zenodo.8046982) [![Latest Release](https://gitlab.com/open-darts/open-darts/-/badges/release.svg)](https://gitlab.com/open-darts/open-darts/-/releases) [![pipeline status](https://gitlab.com/open-darts/open-darts/badges/development/pipeline.svg)](https://gitlab.com/open-darts/open-darts/-/commits/development) [![pypi](https://img.shields.io/pypi/v/open-darts.svg?colorB=blue)](https://pypi.python.org/project/open-darts/)
-[![RSD](https://img.shields.io/badge/rsd-openDARTS-00a3e3.svg)](https://research-software-directory.org/software/opendarts)
-
-# openDARTS
-
 This fork of [openDARTS](https://gitlab.com/open-darts/open-darts) runs on NVIDIA GPUs and on AMD GPUs. The CUDA device code is ported to [HIP](https://rocm.docs.amd.com/projects/HIP/en/latest/). On AMD hardware the GPU engine is built with ROCm, rocALUTION, and [AMGCL](https://github.com/konkolchin/amgcl). AMGCL is the git submodule [`thirdparty/amgcl`](thirdparty/amgcl), from [github.com/konkolchin/amgcl](https://github.com/konkolchin/amgcl).
 
 [openDARTS](https://darts.citg.tudelft.nl/) is a scalable parallel modeling framework and aims to accelerate the simulation performance while capturing multi-physics processes in geo-engineering fields such as hydrocarbon, geothermal, CO2 sequestration and hydrogen storage.
@@ -48,6 +43,10 @@ Upstream is [open-darts/open-darts](https://gitlab.com/open-darts/open-darts), A
 
 For questions, write to konkolchin@luxoft.com.
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.8046982.svg)](https://doi.org/10.5281/zenodo.8046982) [![Latest Release](https://gitlab.com/open-darts/open-darts/-/badges/release.svg)](https://gitlab.com/open-darts/open-darts/-/releases) [![pipeline status](https://gitlab.com/open-darts/open-darts/badges/development/pipeline.svg)](https://gitlab.com/open-darts/open-darts/-/commits/development) [![pypi](https://img.shields.io/pypi/v/open-darts.svg?colorB=blue)](https://pypi.python.org/project/open-darts/)
+[![RSD](https://img.shields.io/badge/rsd-openDARTS-00a3e3.svg)](https://research-software-directory.org/software/opendarts)
+
+# openDARTS
 ## Installation
 
 openDARTS with direct linear solvers can be installed from PyPI:
