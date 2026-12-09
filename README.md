@@ -4,9 +4,11 @@ The CUDA device code also builds as HIP for AMD GPUs on ROCm. The NVIDIA CUDA GP
 
 ```bash
 export ROCM_PATH=/opt/rocm
-export OD_CMAKE_ARGS="-D WITH_ROCALUTION=ON"
-./helper_scripts/build_install_darts_gpu.sh
+export CMAKE_PREFIX_PATH=/opt/rocm${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}
+./helper_scripts/build_install_darts_gpu.sh --rocm
 ```
+
+`CMAKE_PREFIX_PATH=/opt/rocm` is required on a clean ROCm install that does not put `/opt/rocm/bin` on `PATH`. The NVIDIA CUDA GPU build is the same script without `--rocm`.
 
 `models/2ph_do/compare_rocalution_rates.py` runs the dead-oil model for 300 days on the CPU engine and on the AMD GPU. It passes when every well rate stays within 1% of the CPU series.
 
@@ -70,7 +72,7 @@ git submodule update --init thirdparty/amgcl
 An AMD GPU configure line is:
 
 ```bash
-cmake -S . -B build -D OPENDARTS_CONFIG=GPU -D WITH_ROCALUTION=ON
+cmake -S . -B build -D OPENDARTS_CONFIG=GPU -D WITH_ROCALUTION=ON -D CMAKE_PREFIX_PATH=/opt/rocm
 ```
 
 Models that rely on PHREEQC/Reaktoro chemistry backends need the optional third-party stack. Activate the Conda environment you use for development, install Reaktoro via `conda install -c conda-forge reaktoro` (see the [official guide](https://reaktoro.org/installation/installation-using-conda.html)), and invoke `./helper_scripts/build_darts_cmake.sh -p` (or the `.bat` variant on Windows) to build the accompanying iPHREEQC libraries.

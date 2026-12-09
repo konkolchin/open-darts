@@ -667,49 +667,46 @@ if(WITH_ROCALUTION)
   if(NOT ROCM_PATH)
     if(DEFINED ENV{ROCM_PATH} AND NOT "$ENV{ROCM_PATH}" STREQUAL "")
       set(ROCM_PATH "$ENV{ROCM_PATH}")
-    else()
+    elseif(EXISTS "/opt/rocm")
       set(ROCM_PATH "/opt/rocm")
     endif()
-    set(ROCM_PATH "${ROCM_PATH}" CACHE PATH "ROCm prefix used to find hipcc and rocALUTION")
-  endif()
-  if(NOT CMAKE_HIP_ARCHITECTURES)
-    find_program(_od_amdgpu_arch amdgpu-arch
-      HINTS "${ROCM_PATH}/llvm/bin" "${ROCM_PATH}/lib/llvm/bin" "${ROCM_PATH}/bin")
-    if(_od_amdgpu_arch)
-      execute_process(
-        COMMAND "${_od_amdgpu_arch}"
-        OUTPUT_VARIABLE _od_hip_arch
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        ERROR_QUIET
-        RESULT_VARIABLE _od_hip_arch_rc)
-      if(_od_hip_arch_rc EQUAL 0 AND _od_hip_arch)
-        string(REGEX REPLACE "[\r\n]+" ";" _od_hip_arch "${_od_hip_arch}")
-        list(REMOVE_DUPLICATES _od_hip_arch)
-        set(CMAKE_HIP_ARCHITECTURES "${_od_hip_arch}" CACHE STRING "HIP offload architectures")
-      endif()
+    if(ROCM_PATH)
+      set(ROCM_PATH "${ROCM_PATH}" CACHE PATH "ROCm prefix used to find hipcc and rocALUTION")
     endif()
-    unset(_od_amdgpu_arch CACHE)
   endif()
-  # CMake 3.21+ rejects the hipcc wrapper as CMAKE_HIP_COMPILER. The
-  # ROCm Clang is the compiler; hipcc only forwards to it.
+  if(NOT ROCM_PATH)
+    message(FATAL_ERROR
+      "WITH_ROCALUTION is ON but no ROCm prefix was found. Pass "
+      "-D ROCM_PATH=/path/to/rocm (and -D CMAKE_PREFIX_PATH=/path/to/rocm) "
+      "or put /opt/rocm/bin on PATH.")
+  endif()
+  # Clean ROCm containers do not put /opt/rocm/bin on PATH, so hip-config.cmake
+  # is not found unless the prefix is on CMAKE_PREFIX_PATH.
+  list(PREPEND CMAKE_PREFIX_PATH "${ROCM_PATH}")
   if(NOT CMAKE_HIP_COMPILER)
-    if(EXISTS "${ROCM_PATH}/llvm/bin/clang++")
+    if(EXISTS "${ROCM_PATH}/lib/llvm/bin/clang++")
+      set(_od_hip_compiler "${ROCM_PATH}/lib/llvm/bin/clang++")
+    elseif(EXISTS "${ROCM_PATH}/llvm/bin/clang++")
       set(_od_hip_compiler "${ROCM_PATH}/llvm/bin/clang++")
     elseif(EXISTS "${ROCM_PATH}/bin/amdclang++")
       set(_od_hip_compiler "${ROCM_PATH}/bin/amdclang++")
-    else()
-      set(_od_hip_compiler "${ROCM_PATH}/bin/hipcc")
     endif()
-    set(CMAKE_HIP_COMPILER "${_od_hip_compiler}" CACHE FILEPATH "HIP compiler (ROCm Clang, not the hipcc wrapper)")
+    if(_od_hip_compiler)
+      set(CMAKE_HIP_COMPILER "${_od_hip_compiler}" CACHE FILEPATH "HIP compiler (ROCm Clang, not the hipcc wrapper)")
+    endif()
     unset(_od_hip_compiler)
   endif()
   enable_language(HIP)
+  if(CMAKE_HIP_ARCHITECTURES)
+    list(REMOVE_DUPLICATES CMAKE_HIP_ARCHITECTURES)
+  endif()
   set(CMAKE_HIP_STANDARD 20)
   set(CMAKE_HIP_STANDARD_REQUIRED ON)
   include(thirdparty/thirdparty_rocalution.cmake)
   add_compile_definitions(WITH_ROCALUTION)
   if(OD_HIP_GPU)
     add_compile_definitions(WITH_GPU OD_HIP_GPU)
+    find_package(hip CONFIG REQUIRED)
     find_library(OD_AMDHIP_LIBRARY amdhip64
       HINTS "${ROCM_PATH}/lib" "${ROCM_PATH}/lib64")
     if(NOT OD_AMDHIP_LIBRARY)
@@ -718,13 +715,15 @@ if(WITH_ROCALUTION)
     # hip_compat is first so the shared device sources, which still spell the
     # runtime calls the way the NVIDIA sources do, bind to hipMalloc and the
     # rest. New engine allocation goes through hipMalloc in gpu_tools.h.
+    # nvcc injects cuda_runtime.h into every .cu; the HIP compile does not,
+    # so force-include the same header (resolved through hip_compat).
     target_include_directories(opendarts_compiler_flags BEFORE INTERFACE
-      "${CMAKE_SOURCE_DIR}/rocalution_solver/hip_compat"
-      "${ROCM_PATH}/include")
+      "${CMAKE_SOURCE_DIR}/rocalution_solver/hip_compat")
     include_directories(BEFORE
-      "${CMAKE_SOURCE_DIR}/rocalution_solver/hip_compat"
-      "${ROCM_PATH}/include")
-    target_link_libraries(opendarts_compiler_flags INTERFACE "${OD_AMDHIP_LIBRARY}")
+      "${CMAKE_SOURCE_DIR}/rocalution_solver/hip_compat")
+    target_link_libraries(opendarts_compiler_flags INTERFACE hip::host "${OD_AMDHIP_LIBRARY}")
+    target_compile_options(opendarts_compiler_flags INTERFACE
+      $<$<COMPILE_LANGUAGE:HIP>:SHELL:-include cuda_runtime.h>)
   endif()
 endif()
 # ------------------------------------------------------------------------------
