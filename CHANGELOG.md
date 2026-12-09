@@ -10,7 +10,7 @@
 - On an AMD GPU, rocALUTION CPR keeps the pressure-system transfers and the FGMRES operator across Newton steps and updates the matrix values. `models/2ph_do` for 300 days still takes 68 timesteps, 89 Newton iterations and 233 linear iterations.
 - `models/3ph_comp8` is the same three-phase isothermal setup with 8 components (CO2, C1-C5, H2S, and water). The operator interpolator is 8-dimensional with 88 operators. A HIP GPU build exposes `engine_super_gpu8_3` and needs `OPENDARTS_MAX_DIMS` at least 8, which is the default.
 - Build system and CI/CD:
-  - AMD GPU (HIP) builds: `./helper_scripts/build_install_darts_gpu.sh --rocm` with `CMAKE_PREFIX_PATH` set to the ROCm prefix (or `/opt/rocm/bin` on `PATH`). The NVIDIA CUDA GPU build is the same script without `--rocm`. Device hashmap inserts use GPU atomics on HIP, and warp collectives follow the device wavefront width.
+  - AMD GPU (HIP) builds: `./helper_scripts/build_install_darts_gpu.sh --rocm` with `CMAKE_PREFIX_PATH` set to the ROCm prefix (or `/opt/rocm/bin` on `PATH`). The NVIDIA CUDA GPU build is the same script without `--rocm`. Device hashmap inserts use GPU atomics on HIP, and warp collectives follow the device wavefront width. ([#2](https://github.com/konkolchin/open-darts/pull/2))
 
 # 2.1.0 [26-10-2026]
 - **PT evaluation for saturation initialization is now inferred automatically.** `PropertyContainer.compute_saturation(state_pt=None, evaluate_PT_from_PHflash=False)` is now `compute_saturation(state_pt=None)`. When `state_pt` is supplied, PH/PS flash objects automatically use their direct PT evaluation path. **Migration:** `compute_saturation(state, evaluate_PT_from_PHflash=True)` → `compute_saturation(state)`.
