@@ -24,6 +24,11 @@ set -e
 # not found the GPU stack is built without cuDSS (warning, not error).
 #   --no-cudss  disable the cuDSS solver for this build
 #   --cudss     force-enable (redundant -- it is the default; kept for clarity)
+#
+# AMD GPU (HIP / ROCm), same OPENDARTS_CONFIG=GPU with WITH_ROCALUTION=ON:
+#   --rocm      HIP engine + rocALUTION; NVIDIA CUDA stays the default without this flag
+#               Pass CMAKE_PREFIX_PATH=/opt/rocm (or put /opt/rocm/bin on PATH).
+#               Honor an existing ROCM_PATH; do not invent /opt/rocm when it is absent.
 
 CLEAN_FLAG=""
 PHREEQC_FLAG=""
@@ -51,6 +56,23 @@ while (( "$#" )); do
       # Disable the cuDSS GPU direct solver (prebuilt NVIDIA library not wanted /
       # not available -- e.g. CI builds that should not pull it in).
       export OD_CMAKE_ARGS="${OD_CMAKE_ARGS:-} -D WITH_CUDSS=OFF"; shift ;;
+    --rocm|--hip)
+      # AMD GPU: HIP device code and rocALUTION. The NVIDIA CUDA GPU build is
+      # this same script without the flag.
+      export OD_CMAKE_ARGS="${OD_CMAKE_ARGS:-} -D WITH_ROCALUTION=ON"
+      if [[ -n "${ROCM_PATH:-}" ]]; then
+        export OD_CMAKE_ARGS="${OD_CMAKE_ARGS} -D ROCM_PATH=${ROCM_PATH}"
+        case ":${CMAKE_PREFIX_PATH:-}:" in
+          *":${ROCM_PATH}:"*) ;;
+          *) export CMAKE_PREFIX_PATH="${ROCM_PATH}${CMAKE_PREFIX_PATH:+:${CMAKE_PREFIX_PATH}}" ;;
+        esac
+      elif [[ -d /opt/rocm ]]; then
+        case ":${CMAKE_PREFIX_PATH:-}:" in
+          *":/opt/rocm:"*) ;;
+          *) export CMAKE_PREFIX_PATH="/opt/rocm${CMAKE_PREFIX_PATH:+:${CMAKE_PREFIX_PATH}}" ;;
+        esac
+      fi
+      shift ;;
     -b)
       # Opt in to the proprietary bos_solvers. An explicit path may follow;
       # otherwise fall back to $GSELINSOLVERSPATH.

@@ -51,7 +51,7 @@ namespace opendarts
       // does not compile there.
       OD_SE_HD inline bool se_isfinite(double v)
       {
-#if defined(__CUDA_ARCH__)
+#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
         return ::isfinite(v);
 #else
         return std::isfinite(v);

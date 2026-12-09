@@ -388,15 +388,9 @@ grad_operators_active_kernel(const unsigned int n_res_blocks, const value_t *op_
       }
     }
   }
-#ifdef __HIPCC__
-  mass = __any_sync(~0ull, mass);
-  energy = __any_sync(~0ull, energy);
-  if ((threadIdx.x & 63) == 0)
-#else
-  mass = __any_sync(0xffffffffu, mass);
-  energy = __any_sync(0xffffffffu, energy);
-  if ((threadIdx.x & 31) == 0)
-#endif
+  mass = __any_sync(OD_WARP_FULL_MASK, mass);
+  energy = __any_sync(OD_WARP_FULL_MASK, energy);
+  if ((threadIdx.x & ((unsigned)warpSize - 1u)) == 0)
   {
     if (mass)
       atomicOr(&flags[0], 1);

@@ -51,5 +51,13 @@ using cudaEvent_t = hipEvent_t;
 #define cudaOccupancyMaxPotentialBlockSize hipOccupancyMaxPotentialBlockSize
 #define cudaDeviceProp hipDeviceProp_t
 #define cudaGetDeviceProperties hipGetDeviceProperties
+#define cudaGetDevice hipGetDevice
+
+// HIP warp collectives take a 64-bit lane mask. The upper half is ignored on
+// wave32. CUDA's matching argument is 32-bit; the NVIDIA gpu_tools.h fallback
+// keeps 0xffffffffu when this header is not on the include path.
+#ifndef OD_WARP_FULL_MASK
+#define OD_WARP_FULL_MASK 0xffffffffffffffffull
+#endif
 
 #endif
